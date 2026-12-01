@@ -50,8 +50,8 @@ describe('the generator contract', () => {
 describe('nanoid specifics', () => {
 	it('honours a custom alphabet through setAlphabet', () => {
 		try {
-			IdGenerator.setAlphabet('AB');
-			assert.match(IdGenerator.generateId(), /^[AB]+$/);
+			IdGenerator.setAlphabet('ABCDEFGHIJKLMNOP');
+			assert.match(IdGenerator.generateId(), /^[A-P]+$/);
 		}
 		finally {
 			IdGenerator.setAlphabet(null);
@@ -75,10 +75,26 @@ describe('nanoid specifics', () => {
 	// it on the class - setAlphabet is the one that does. Pinning that so the name
 	// does not mislead someone into calling init() and expecting it to take effect.
 	it('init returns a generator without installing it', () => {
-		const generator = IdGenerator.init('AB');
+		const generator = IdGenerator.init('ABCDEFGHIJKLMNOP');
 		assert.equal(typeof generator, 'function');
-		assert.doesNotMatch(IdGenerator.generateId(), /^[AB]+$/, 'init did not change the class generator');
-		assert.match(generator(4), /^[AB]{4}$/, 'but the returned generator does use the alphabet');
+		assert.doesNotMatch(IdGenerator.generateId(), /^[A-P]+$/, 'init did not change the class generator');
+		assert.match(generator(4), /^[A-P]{4}$/, 'but the returned generator does use the alphabet');
+	});
+
+	it('rejects an alphabet that is too small, too large or repeats characters', () => {
+		for (const alphabet of [ 'AB', 'ABCDEFGHIJKLMNO', 'x'.repeat(16), 'A'.repeat(257), 42 ]) {
+			assert.throws(() => IdGenerator.setAlphabet(alphabet), String(alphabet).slice(0, 20));
+			assert.throws(() => IdGenerator.init(alphabet), String(alphabet).slice(0, 20));
+		}
+		assert.match(IdGenerator.generateId(), /^[A-Za-z0-9_-]{21}$/, 'the default generator is still installed');
+	});
+
+	it('rejects a length that is too short or not an integer', () => {
+		for (const length of [ 0, 7, -1, 12.5, '16' ]) {
+			assert.throws(() => IdGenerator.setLengthLong(length), String(length));
+			assert.throws(() => IdGenerator.setLengthShort(length), String(length));
+		}
+		assert.equal(IdGenerator.generateShortId().length, 16, 'the short length is unchanged');
 	});
 
 	// translateTo* are identity: nanoid ids have no separate short form.
