@@ -4,6 +4,10 @@ on:
     repository_dispatch:
      # types: [ npm, version ]
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,14 +19,20 @@ jobs:
         #node-version: [8.x, 10.x, 12.x]
         node-version: [22.x]
 
+    env:
+      EVENT_TYPE: ${{ github.event.action }}
+      PAYLOAD_ACTION: ${{ github.event.client_payload.action }}
+      PAYLOAD_LABEL: ${{ github.event.client_payload.label }}
+      PAYLOAD_LIBRARY: ${{ github.event.client_payload.library }}
+
     steps:
     - name: Event Input
       run: |
-        echo event-type: ${{ github.event.action }}
-        echo action: ${{ github.event.client_payload.action }}
-        echo label: ${{ github.event.client_payload.label }}
-        echo library: ${{ github.event.client_payload.library }}
-    - uses: actions/checkout@v7
+        echo "event-type: $EVENT_TYPE"
+        echo "action: $PAYLOAD_ACTION"
+        echo "label: $PAYLOAD_LABEL"
+        echo "library: $PAYLOAD_LIBRARY"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
         ref: dev
         fetch-depth: 0
@@ -30,19 +40,19 @@ jobs:
       run: |
         cat package.json
     - name: Initialize Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version: ${{ matrix.node-version }}
         registry-url: 'https://registry.npmjs.org'
     - name: NCU Upgrade Check
       if: github.event.client_payload.action == 'npm'
       id: ncu-upgrade
-      uses: thzero/ncu-upgrade@v0.24-beta
+      uses: thzero/ncu-upgrade@1d6593816c38fd93e1c88b6a738b97b826cc02d7 # v0.24-beta
     - name: NCU Updated Check Output
       run: |
         echo upgraded: ${{ steps.ncu-upgrade.outputs.upgraded }}
         echo upgrades: ${{ steps.ncu-upgrade.outputs.upgrades }}
-        echo action: ${{ github.event.action }}
+        echo "action: $EVENT_TYPE"
         echo action_is_npm? ${{ (github.event.client_payload.action == 'npm') }}
         echo upgrade? ${{ (steps.ncu-upgrade.outputs.upgraded == true) }}
         echo npm_and_upgrade? ${{ (github.event.client_payload.action == 'npm' && steps.ncu-upgrade.outputs.upgraded == true) }}
@@ -51,11 +61,11 @@ jobs:
     - name: Node Dependencies for CLI
       if: ((github.event.client_payload.action == 'npm' && steps.ncu-upgrade.outputs.upgraded == true) || github.event.action == 'version')
       run: |
-        npm install -g @thzero/library_cli
+        npm install -g @thzero/library_cli --ignore-scripts
     - name: Node Dependencies
       if: ((github.event.client_payload.action == 'npm' && steps.ncu-upgrade.outputs.upgraded == true) || github.event.action == 'version')
       run: |
-        npm install --no-package-lock
+        npm install --ignore-scripts
     - name: Update Package Version
       if: ((github.event.client_payload.action == 'npm' && steps.ncu-upgrade.outputs.upgraded == true) || github.event.action == 'version')
       run: |
@@ -63,14 +73,14 @@ jobs:
         library-cli --updateversion --pi --silent
     - name: Node Dependencies for Tests
       run: |
-        npm install --no-package-lock
+        npm ci --ignore-scripts
     - name: Test
       run: |
         npm test
     - name: Git Check
       id: git-changes
       if: success()
-      uses: UnicornGlobal/has-changes-action@v1.0.11
+      uses: UnicornGlobal/has-changes-action@eb95c298cd53195a2758b882d73df7700e3a643a # v1.0.11
     - name: Git Check Output
       run: |
         echo changed? ${{ steps.git-changes.outputs.changed }}
@@ -87,7 +97,7 @@ jobs:
         echo "diff_check_length=$diff_check_length" >> $GITHUB_OUTPUT
     - name: Git Diff Check Output
       run: |
-        echo ${{ steps.git-diff-changes.outputs.diff_check_length }}- name: Git Commit NPM
+        echo ${{ steps.git-diff-changes.outputs.diff_check_length }}
     - name: Git Commit NPM
       if: github.event.client_payload.action == 'npm' && (steps.git-changes.outputs.changed == true || steps.git-diff-changes.outputs.diff_check_length > 0)
       run: |
@@ -110,7 +120,7 @@ jobs:
     - name: Pull Request
       id: pull-request
       if: steps.git-changes.outputs.changed == true && success()
-      uses: repo-sync/pull-request@v2.12.1
+      uses: repo-sync/pull-request@7e79a9f5dc3ad0ce53138f01df2fad14a04831c5 # v2.12.1
       with:
         source_branch: dev
         destination_branch: master
@@ -122,7 +132,7 @@ jobs:
         echo ${{ steps.pull-request.outputs.pr_number }}
     - name: Merge pull request
       if: steps.git-changes.outputs.changed == true && steps.pull-request.outputs.pr_number > 0 && success()
-      uses: sudo-bot/action-pull-request-merge@v2
+      uses: sudo-bot/action-pull-request-merge@53b588daa0c2e217534166cda8e68e9d6faaa685 # v2
       with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           number: ${{ steps.pull-request.outputs.pr_number }}
@@ -132,9 +142,9 @@ jobs:
         NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     - name: Repository Dispatch - Build Base
       if: github.event.action == 'build_all'
-      uses: peter-evans/repository-dispatch@v4
+      uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4
       with:
         token: ${{ secrets.ACCESS_TOKEN }}
         repository: thzero/library_build
         event-type: 'build_all_base'
-        client-payload: '{ "action": "${{ github.event.client_payload.action }}", "label": "${{ github.event.client_payload.label }}" }'
+        client-payload: '{ "action": ${{ toJSON(github.event.client_payload.action) }}, "label": ${{ toJSON(github.event.client_payload.label) }} }'

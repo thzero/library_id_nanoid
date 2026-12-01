@@ -42,8 +42,8 @@ generator contract `library_common` delegates to.
 | `generateId()` | `generateLongId()` |
 | `generateLongId()` | 21 characters, or `_lengthLong` when set |
 | `generateShortId()` | 16 characters, or `_lengthShort` when set |
-| `setAlphabet(alphabet)` | Installs a `customAlphabet` generator. `null` restores the default |
-| `setLengthLong(length)` / `setLengthShort(length)` | Set the lengths |
+| `setAlphabet(alphabet)` | Installs a `customAlphabet` generator. `null` restores the default. Throws unless the alphabet has 16 to 256 characters with none repeated |
+| `setLengthLong(length)` / `setLengthShort(length)` | Set the lengths. `null` restores the default. Throws unless the length is an integer of at least 8 |
 | `translateToShortId(id)` / `translateToId(id)` | **Identity.** nanoid ids have no separate short form |
 | `init(alphabet)` | Builds and **returns** a generator — see below |
 
@@ -54,8 +54,8 @@ application's attribution page.
 ### `init` does not install anything
 
 ```js
-IdGenerator.init('AB');          // returns a generator; the class is unchanged
-IdGenerator.setAlphabet('AB');   // this is the one that takes effect
+IdGenerator.init(alphabet);          // returns a generator; the class is unchanged
+IdGenerator.setAlphabet(alphabet);   // this is the one that takes effect
 ```
 
 `init(alphabet)` returns `customAlphabet(alphabet)` and does not assign it to the

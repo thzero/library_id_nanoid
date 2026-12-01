@@ -11,3 +11,6 @@ version.sh
 .npmignore
 .github
 .npmrc
+.vscode
+eslint.config.mjs
+test
