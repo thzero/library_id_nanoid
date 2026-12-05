@@ -41,9 +41,15 @@ describe('the generator contract', () => {
 	});
 
 	it('the setters do not throw, whatever the implementation does with them', () => {
-		assert.doesNotThrow(() => IdGenerator.setLengthLong(24));
-		assert.doesNotThrow(() => IdGenerator.setLengthShort(8));
-		assert.doesNotThrow(() => IdGenerator.setAlphabet(null));
+		try {
+			assert.doesNotThrow(() => IdGenerator.setLengthLong(24));
+			assert.doesNotThrow(() => IdGenerator.setLengthShort(12));
+			assert.doesNotThrow(() => IdGenerator.setAlphabet(null));
+		}
+		finally {
+			IdGenerator.setLengthLong(null);
+			IdGenerator.setLengthShort(16);
+		}
 	});
 });
 
@@ -61,9 +67,9 @@ describe('nanoid specifics', () => {
 	it('honours the configured lengths', () => {
 		try {
 			IdGenerator.setLengthLong(24);
-			IdGenerator.setLengthShort(8);
+			IdGenerator.setLengthShort(12);
 			assert.equal(IdGenerator.generateLongId().length, 24);
-			assert.equal(IdGenerator.generateShortId().length, 8);
+			assert.equal(IdGenerator.generateShortId().length, 12);
 		}
 		finally {
 			IdGenerator.setLengthLong(null);
@@ -95,6 +101,56 @@ describe('nanoid specifics', () => {
 			assert.throws(() => IdGenerator.setLengthShort(length), String(length));
 		}
 		assert.equal(IdGenerator.generateShortId().length, 16, 'the short length is unchanged');
+	});
+
+	it('rejects lengths that give less than 64 bits of entropy', () => {
+		try {
+			assert.throws(() => IdGenerator.setLengthShort(8), /64 bit minimum/);
+			assert.throws(() => IdGenerator.setLengthLong(10), /64 bit minimum/);
+			assert.equal(IdGenerator.generateShortId().length, 16);
+			assert.doesNotThrow(() => IdGenerator.setLengthShort(11));
+			assert.doesNotThrow(() => IdGenerator.setLengthLong(11));
+		}
+		finally {
+			IdGenerator.setLengthLong(null);
+			IdGenerator.setLengthShort(16);
+		}
+	});
+
+	it('rejects an alphabet that gives less than 64 bits of entropy at the current lengths', () => {
+		try {
+			IdGenerator.setLengthShort(12);
+			assert.throws(() => IdGenerator.setAlphabet('ABCDEFGHIJKLMNOP'), /64 bit minimum/);
+			assert.match(IdGenerator.generateId(), /^[A-Za-z0-9_-]{21}$/);
+		}
+		finally {
+			IdGenerator.setLengthShort(16);
+		}
+	});
+
+	it('rejects a length that is too short for the installed alphabet', () => {
+		try {
+			IdGenerator.setAlphabet('ABCDEFGHIJKLMNOP');
+			assert.throws(() => IdGenerator.setLengthShort(15), /64 bit minimum/);
+			assert.throws(() => IdGenerator.setLengthLong(15), /64 bit minimum/);
+			assert.doesNotThrow(() => IdGenerator.setLengthShort(16));
+		}
+		finally {
+			IdGenerator.setAlphabet(null);
+			IdGenerator.setLengthLong(null);
+			IdGenerator.setLengthShort(16);
+		}
+	});
+
+	it('accepts the settings the applications use', () => {
+		try {
+			assert.doesNotThrow(() => IdGenerator.setAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'));
+			assert.equal(IdGenerator.generateLongId().length, 21);
+			assert.equal(IdGenerator.generateShortId().length, 16);
+		}
+		finally {
+			IdGenerator.setAlphabet(null);
+		}
 	});
 
 	// translateTo* are identity: nanoid ids have no separate short form.
