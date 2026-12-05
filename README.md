@@ -42,8 +42,8 @@ generator contract `library_common` delegates to.
 | `generateId()` | `generateLongId()` |
 | `generateLongId()` | 21 characters, or `_lengthLong` when set |
 | `generateShortId()` | 16 characters, or `_lengthShort` when set |
-| `setAlphabet(alphabet)` | Installs a `customAlphabet` generator. `null` restores the default. Throws unless the alphabet has 16 to 256 characters with none repeated |
-| `setLengthLong(length)` / `setLengthShort(length)` | Set the lengths. `null` restores the default. Throws unless the length is an integer of at least 8 |
+| `setAlphabet(alphabet)` | Installs a `customAlphabet` generator. `null` restores the default. Throws unless the alphabet has 16 to 256 characters with none repeated, or if the current lengths would give less than 64 bits of entropy |
+| `setLengthLong(length)` / `setLengthShort(length)` | Set the lengths. `null` restores the default. Throws unless the length is an integer of at least 8 that gives at least 64 bits of entropy with the current alphabet (11 characters for the default or a 62 character alphabet, 16 for a 16 character one) |
 | `translateToShortId(id)` / `translateToId(id)` | **Identity.** nanoid ids have no separate short form |
 | `init(alphabet)` | Builds and **returns** a generator — see below |
 
@@ -82,7 +82,7 @@ Nothing to do — `library_common` already uses it. To set an alphabet or length
 ```js
 Utility.setIdGeneratorAlphabet(AppSharedConstants.IdGenerator.alphabet);
 Utility.setIdGeneratorLengthLong(24);
-Utility.setIdGeneratorLengthShort(8);
+Utility.setIdGeneratorLengthShort(12);
 ```
 
 On the server these are reached through `BootMain`'s `_initIdGeneratorAlphabet`,
